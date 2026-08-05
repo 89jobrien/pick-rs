@@ -1,0 +1,22 @@
+[package]
+name = "pick"
+version = "0.1.0"
+edition = "2021"
+authors = ["Joseph O'Brien"]
+license = "ISC"
+description = "Rust port of pick(1) — a fuzzy list selector for terminals"
+
+[[bin]]
+name = "pick"
+path = "src/main.rs"
+
+[dependencies]
+# use-dev-tty: reads keyboard input from /dev/tty directly (needed since our
+# actual stdin is the choices pipe) via blocking poll/read rather than mio's
+# kqueue-based backend, which cannot register a freshly opened /dev/tty fd on
+# macOS (EINVAL).
+crossterm = { version = "0.27", features = ["use-dev-tty"] }
+unicode-width = "0.1"
+
+[profile.release]
+lto = true
