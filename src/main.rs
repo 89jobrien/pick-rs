@@ -1,15 +1,10 @@
-mod adapters;
-mod matching;
-mod port;
-mod ui;
-
 use std::env;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
-use adapters::crossterm::CrosstermTerminal;
-use matching::Choice;
-use ui::{Options, Outcome};
+use pick::adapters::crossterm::CrosstermTerminal;
+use pick::matching::Choice;
+use pick::ui::{self, Options, Outcome};
 
 struct Config {
     descriptions: bool,
@@ -137,11 +132,11 @@ fn split_description(line: &str, ifs: &str) -> (String, String) {
 fn install_graceful_exit_handling() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        adapters::crossterm::emergency_restore();
+        pick::adapters::crossterm::emergency_restore();
         default_hook(info);
     }));
 
-    if let Err(e) = adapters::crossterm::install_signal_handler() {
+    if let Err(e) = pick::adapters::crossterm::install_signal_handler() {
         eprintln!("pick: warning: failed to install signal handler: {e}");
     }
 }
