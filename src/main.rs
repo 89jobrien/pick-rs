@@ -1,10 +1,13 @@
+mod adapters;
 mod matching;
+mod port;
 mod ui;
 
 use std::env;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
+use adapters::crossterm::CrosstermTerminal;
 use matching::Choice;
 use ui::{Options, Outcome};
 
@@ -140,10 +143,10 @@ fn main() -> ExitCode {
     let opts = Options {
         query: cfg.query,
         sort: cfg.sort,
-        use_alternate_screen: cfg.use_alternate_screen,
     };
 
-    let (choices, outcome) = match ui::run(choices, opts) {
+    let mut term = CrosstermTerminal::new(cfg.use_alternate_screen);
+    let (choices, outcome) = match ui::run(choices, opts, &mut term) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("pick: {e}");
