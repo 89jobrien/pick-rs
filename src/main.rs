@@ -129,7 +129,26 @@ fn split_description(line: &str, ifs: &str) -> (String, String) {
     }
 }
 
+/// Make sure the terminal is never left in raw mode / the alternate screen,
+/// regardless of how the process exits: a panic hook restores it before the
+/// default hook prints the panic message (otherwise the message would be
+/// invisible, then erased when the alternate screen is left afterwards), and
+/// a background signal handler does the same for SIGTERM/SIGHUP.
+fn install_graceful_exit_handling() {
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        adapters::crossterm::emergency_restore();
+        default_hook(info);
+    }));
+
+    if let Err(e) = adapters::crossterm::install_signal_handler() {
+        eprintln!("pick: warning: failed to install signal handler: {e}");
+    }
+}
+
 fn main() -> ExitCode {
+    install_graceful_exit_handling();
+
     let cfg = parse_args();
 
     let choices = match read_choices(cfg.descriptions) {
@@ -145,7 +164,13 @@ fn main() -> ExitCode {
         sort: cfg.sort,
     };
 
-    let mut term = CrosstermTerminal::new(cfg.use_alternate_screen);
+    let mut term = match CrosstermTerminal::new(cfg.use_alternate_screen) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("pick: failed to open controlling terminal: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let (choices, outcome) = match ui::run(choices, opts, &mut term) {
         Ok(r) => r,
         Err(e) => {

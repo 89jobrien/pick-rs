@@ -137,3 +137,176 @@ pub fn filter_choices(choices: &mut [Choice], query: &[char], sort_enabled: bool
             .then(a.order.cmp(&b.order))
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chars(s: &str) -> Vec<char> {
+        s.chars().collect()
+    }
+
+    fn match_str(haystack: &str, query: &str) -> Option<String> {
+        let h = chars(haystack);
+        let q = chars(query);
+        min_match(&h, &q, 0).map(|(s, e)| h[s..e].iter().collect())
+    }
+
+    #[test]
+    fn min_match_finds_leftmost_shortest_subsequence() {
+        // "everyday": 'e' at 0 and 2, 'y' at 4 and 7. The shortest span
+        // containing an 'e' followed by a 'y' is "ery" (indices 2..5), not
+        // "every" (0..5) or anything reaching the later 'y'.
+        assert_eq!(match_str("everyday", "ey"), Some("ery".to_string()));
+    }
+
+    #[test]
+    fn min_match_is_case_insensitive() {
+        assert_eq!(match_str("HELLO", "he"), Some("HE".to_string()));
+        assert_eq!(match_str("hello", "HE"), Some("he".to_string()));
+    }
+
+    #[test]
+    fn min_match_prefers_the_shortest_span() {
+        // "aXXXa" vs starting later at "a" immediately followed by nothing:
+        // for query "aa", the tightest span in "aXaXa" is the last two "a"s
+        // ("aXa"), not the first-to-last ("aXaXa").
+        assert_eq!(match_str("aXaXa", "aa"), Some("aXa".to_string()));
+    }
+
+    #[test]
+    fn min_match_no_match_returns_none() {
+        assert_eq!(match_str("hello", "z"), None);
+        assert_eq!(match_str("hello", "helloz"), None);
+    }
+
+    #[test]
+    fn min_match_empty_query_never_matches() {
+        // Mirrors the C implementation: an empty query is treated as "no
+        // match" by min_match itself; filter_choices relies on the caller
+        // (ui.rs) special-casing an empty query to show everything.
+        assert_eq!(match_str("hello", ""), None);
+    }
+
+    #[test]
+    fn min_match_skips_escape_sequences() {
+        // A color code embedded in the haystack must not itself be
+        // matchable, nor break matching of the surrounding text.
+        let colored = "\u{1b}[31mred\u{1b}[0m";
+        assert_eq!(match_str(colored, "red"), Some("red".to_string()));
+        // The escape sequence's letters ('3', '1', 'm', ...) must not be
+        // reachable as match targets.
+        assert_eq!(match_str(colored, "31m"), None);
+    }
+
+    #[test]
+    fn skip_escseq_recognizes_csi_and_osc() {
+        let csi = chars("\u{1b}[1;31mtext");
+        assert_eq!(skip_escseq(&csi, 0), Some(7)); // "\x1b[1;31m"
+
+        let osc = chars("\u{1b}]0;title\u{7}text");
+        assert_eq!(skip_escseq(&osc, 0), Some(10)); // "\x1b]0;title\x07"
+
+        let plain = chars("plain text");
+        assert_eq!(skip_escseq(&plain, 0), None);
+    }
+
+    #[test]
+    fn skip_escseq_consumes_rest_of_string_when_unterminated() {
+        let unterminated = chars("\u{1b}[1;31");
+        assert_eq!(skip_escseq(&unterminated, 0), Some(unterminated.len()));
+    }
+
+    fn choice(s: &str, order: usize) -> Choice {
+        Choice::new(s.to_string(), String::new(), order)
+    }
+
+    #[test]
+    fn filter_choices_ranks_tighter_matches_first() {
+        let mut choices = vec![choice("xaxbx", 0), choice("ab", 1)];
+        let query = chars("ab");
+        filter_choices(&mut choices, &query, true);
+
+        assert_eq!(choices[0].string, "ab");
+        assert_eq!(choices[1].string, "xaxbx");
+        assert!(choices[0].score > choices[1].score);
+    }
+
+    #[test]
+    fn filter_choices_breaks_score_ties_by_original_order() {
+        let mut choices = vec![choice("ab", 2), choice("ab", 0), choice("ab", 1)];
+        let query = chars("ab");
+        filter_choices(&mut choices, &query, true);
+
+        let orders: Vec<usize> = choices.iter().map(|c| c.order).collect();
+        assert_eq!(orders, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn filter_choices_marks_non_matches_with_zero_score() {
+        let mut choices = vec![choice("abc", 0), choice("xyz", 1)];
+        let query = chars("ab");
+        filter_choices(&mut choices, &query, true);
+
+        let xyz = choices.iter().find(|c| c.string == "xyz").unwrap();
+        assert_eq!(xyz.score, 0.0);
+        assert_eq!(xyz.match_start, None);
+        assert_eq!(xyz.match_end, None);
+    }
+
+    #[test]
+    fn filter_choices_with_sort_disabled_gives_every_match_equal_score() {
+        let mut choices = vec![choice("xaxbx", 0), choice("ab", 1)];
+        let query = chars("ab");
+        filter_choices(&mut choices, &query, false);
+
+        assert_eq!(choices[0].score, 1.0);
+        assert_eq!(choices[1].score, 1.0);
+        // Order is preserved (stable tie-break on `order`) rather than
+        // re-ranked by match tightness.
+        assert_eq!(choices[0].order, 0);
+        assert_eq!(choices[1].order, 1);
+    }
+
+    proptest::proptest! {
+        /// For any haystack/query pair, `min_match` must never panic, and
+        /// whenever it reports a match, that match must be a well-formed,
+        /// in-bounds span whose length is exactly what filter_choices'
+        /// scoring formula assumes it can divide by.
+        #[test]
+        fn min_match_result_is_always_a_valid_span(
+            haystack in ".{0,40}",
+            query in ".{0,8}",
+        ) {
+            let h = chars(&haystack);
+            let q = chars(&query);
+            if let Some((s, e)) = min_match(&h, &q, 0) {
+                proptest::prop_assert!(s < e);
+                proptest::prop_assert!(e <= h.len());
+            }
+        }
+
+        /// filter_choices must never panic or produce a NaN/negative score,
+        /// regardless of query or choice content.
+        #[test]
+        fn filter_choices_never_panics_or_produces_invalid_scores(
+            choice_strs in proptest::collection::vec(".{0,20}", 0..8),
+            query in ".{0,8}",
+            sort_enabled: bool,
+        ) {
+            let query_chars = chars(&query);
+            let mut choices: Vec<Choice> = choice_strs
+                .into_iter()
+                .enumerate()
+                .map(|(i, s)| choice(&s, i))
+                .collect();
+
+            filter_choices(&mut choices, &query_chars, sort_enabled);
+
+            for c in &choices {
+                proptest::prop_assert!(c.score >= 0.0);
+                proptest::prop_assert!(!c.score.is_nan());
+            }
+        }
+    }
+}

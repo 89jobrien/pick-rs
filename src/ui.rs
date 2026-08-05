@@ -33,13 +33,30 @@ struct State {
     choices_lines: u16,
 }
 
+/// Restores the terminal on drop, so a panic unwinding through `event_loop`
+/// still leaves raw mode / the alternate screen — not just a clean return.
+struct AutoLeave<'a, T: Terminal>(&'a mut T);
+
+impl<T: Terminal> Drop for AutoLeave<'_, T> {
+    fn drop(&mut self) {
+        let _ = self.0.leave();
+    }
+}
+
 pub fn run<T: Terminal>(
     choices: Vec<Choice>,
     opts: Options,
     term: &mut T,
 ) -> io::Result<(Vec<Choice>, Outcome)> {
     term.enter()?;
-    let result = event_loop(term, choices, opts);
+    let result = {
+        let guard = AutoLeave(&mut *term);
+        event_loop(guard.0, choices, opts)
+    };
+    // The guard's Drop above already made a best-effort attempt (needed for
+    // panic-safety, where there's no Result to propagate); call leave()
+    // again on the normal path so a real failure here still surfaces to the
+    // caller instead of being silently swallowed.
     term.leave()?;
     result
 }
