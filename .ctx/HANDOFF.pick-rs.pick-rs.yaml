@@ -1,0 +1,85 @@
+---
+# HANDOFF.pick-rs.pick-rs.yaml
+# Session snapshot for pick-rs repo (https://github.com/89jobrien/pick-rs)
+# Generated: 2026-08-23T00:00:00Z
+
+metadata:
+  repo: pick-rs
+  branch: develop
+  tracking: github/develop
+  head_sha: 70bc58d2166739a2a4209e1366f1b9d0505fa003
+  head_commit: "Ignore taskit's local CI cache directory"
+  head_commit_date: "2026-08-05 12:53:34 -0400"
+
+status:
+  dirty: true
+  dirty_summary: |
+    Modified: .gitignore (added handoff-related gitignore rules for .ctx/ directory management)
+    Untracked: pick.cheat (navi-style cheat sheet with usage examples for the pick CLI tool)
+
+  upstream:
+    up_to_date: true
+    branch: github/develop
+    commits_ahead: 0
+    commits_behind: 0
+
+recent_commits:
+  count_since_epoch: 5
+  commits:
+    - sha: 70bc58d
+      message: "Ignore taskit's local CI cache directory"
+      date: "2026-08-05 12:53:34 -0400"
+
+    - sha: e3a6de2
+      message: "Split into a pick library crate + thin binary"
+      date: ~
+
+    - sha: e7f6123
+      message: "Add graceful exit handling, fix rendering leaking into stdout, add tests"
+      date: ~
+
+    - sha: 7e761af
+      message: "Refactor to hexagonal architecture: extract Terminal port"
+      date: ~
+
+    - sha: f923108
+      message: "Initial Rust port of pick(1)"
+      date: ~
+
+testing:
+  tested: true
+  exit_code: 0
+  summary: "cargo test --lib: 14 passed; 0 failed; 0 ignored"
+  duration_seconds: 10.67
+  test_suite: "Unit tests for matching, escape sequence handling, and scoring logic"
+
+project_info:
+  name: pick
+  description: "Rust port of pick(1) — a fuzzy list selector for terminals"
+  edition: "2021"
+  version: "0.1.0"
+  license: ISC
+
+  structure: |
+    - Library crate: src/lib.rs (matching, scoring, escape seq handling)
+    - Binary: src/main.rs (TUI frontend via crossterm + signal-hook)
+    - Dev dependencies: proptest (property-based testing)
+    - Terminal I/O: uses /dev/tty directly via crossterm's use-dev-tty feature
+
+  recent_architecture_changes: |
+    - Extracted Terminal port (hexagonal/ports-and-adapters) in commit 7e761af
+    - Split library + binary structure in commit e3a6de2
+    - Added graceful exit handling and comprehensive tests (commit e7f6123)
+
+uncommitted_changes:
+  rationale: |
+    The changes to .gitignore are part of a workspace-wide handoff infrastructure
+    integration (matching patterns in crux, maestro, and other repos). The pick.cheat
+    file is a documentation/usage example artifact and does not block the next session.
+
+  actions_recommended: |
+    1. Review and stage .gitignore changes if the handoff patterns are correct for this repo
+    2. Commit pick.cheat (or add to .gitignore if it's a local-only artifact)
+    3. Verify branch is still tracking github/develop correctly
+
+no_blockers: true
