@@ -1,3 +1,5 @@
+//! Command-line frontend that reads choices from stdin and writes the selection to stdout.
+
 use std::env;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;

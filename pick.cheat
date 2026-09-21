@@ -1,0 +1,38 @@
+% pick
+
+# Fuzzy-pick a file and open it in the editor (nu subexpression, not $(...))
+hx (ls | get name | pick)
+
+# Fuzzy-pick a file and open it in the editor (bash/zsh)
+hx "$(ls | pick)"
+
+# Fuzzy-pick from ls output, piping the raw selection to an editor
+ls | pick | hx
+
+# Fuzzy-pick a git branch and check it out
+git checkout "$(git branch --format='%(refname:short)' | pick)"
+
+# Fuzzy-pick a git branch and check it out (nu)
+git checkout (git branch --format='%(refname:short)' | lines | pick)
+
+# Fuzzy-pick a commit sha from recent log and show it
+git log --oneline | pick | cut -d' ' -f1 | xargs git show
+
+# Seed the picker with an initial query
+<command> | pick -q "<query>"
+
+# Pick with description column shown (first IFS field), output description too
+<command> | pick -d -o
+
+# Pick without score-based sorting (preserve input order)
+<command> | pick -S
+
+# Force alternate screen on/off
+<command> | pick -x
+<command> | pick -X
+
+# Kill a process interactively
+ps aux | pick | awk '{print $2}' | xargs kill
+
+# Fuzzy-pick a file under the current dir (any depth) and open it
+find . -type f | pick | xargs -I{} hx {}

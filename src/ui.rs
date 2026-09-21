@@ -43,6 +43,7 @@ impl<T: Terminal> Drop for AutoLeave<'_, T> {
     }
 }
 
+/// Runs the selection loop and restores the terminal before returning its outcome.
 pub fn run<T: Terminal>(
     choices: Vec<Choice>,
     opts: Options,

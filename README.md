@@ -12,7 +12,7 @@ git branch | pick -q main
 
 ## Usage
 
-```
+```text
 pick [-dKoSXx] [-q query]
 ```
 

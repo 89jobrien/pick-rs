@@ -1,3 +1,5 @@
+//! Case-insensitive fuzzy matching, scoring, and stable choice ranking.
+
 /// Fuzzy matching and scoring, ported from pick's `min_match`/`strcasechr`/`choicecmp`.
 ///
 /// Operates on `char` slices rather than bytes; positions are char indices
@@ -16,6 +18,7 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// Creates an unmatched choice and caches its characters for repeated scoring.
     pub fn new(string: String, description: String, order: usize) -> Self {
         let chars = string.chars().collect();
         Choice {
