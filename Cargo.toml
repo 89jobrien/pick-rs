@@ -16,7 +16,7 @@ path = "src/main.rs"
 # kqueue-based backend, which cannot register a freshly opened /dev/tty fd on
 # macOS (EINVAL).
 crossterm = { version = "0.27", features = ["use-dev-tty"] }
-unicode-width = "0.1"
+unicode-width = "0.2"
 # Already pulled in transitively by crossterm's use-dev-tty backend; declared
 # directly here so our own SIGTERM/SIGHUP handling doesn't rely on that.
 signal-hook = "0.3"
