@@ -15,7 +15,7 @@ path = "src/main.rs"
 # actual stdin is the choices pipe) via blocking poll/read rather than mio's
 # kqueue-based backend, which cannot register a freshly opened /dev/tty fd on
 # macOS (EINVAL).
-crossterm = { version = "0.27", features = ["use-dev-tty"] }
+crossterm = { version = "0.29", features = ["use-dev-tty"] }
 unicode-width = "0.1"
 # Already pulled in transitively by crossterm's use-dev-tty backend; declared
 # directly here so our own SIGTERM/SIGHUP handling doesn't rely on that.
